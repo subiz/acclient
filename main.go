@@ -1312,7 +1312,7 @@ func SpendItemToCredit(item string) Credit {
 	switch item {
 	case "ai_message", "ai_follow_message", "ai_training", "llm", "textembedding":
 		return BALANCE
-	case "zns", "zalo_call_request", "email":
+	case "zns", "zalo_call_request", "zalo_personal_message", "email", "manual_messenger_message":
 		return MARKETING
 	default:
 		log.Track(context.Background(), "wrong-credit-id", "item", item)
@@ -1347,18 +1347,26 @@ func TrySpend(accid string, item string, fpvunitpricevnd int64) error {
 			return nil
 		}
 	} else if creditId == MARKETING {
-		if sub.GetFpvMarketingBalanceVnd()-fpvunitpricevnd > 20_000_000_000 { // allow to spend more than 20k
+		if sub.GetChurned() == 0 && sub.GetFpvMarketingBalanceVnd()-fpvunitpricevnd > 20_000_000_000 { // allow to spend more than 20k
 			return nil
 		}
 	}
 
-	_, err = creditmgr.TrySpendCredit(context.Background(), &header.CreditSpendEntry{
+	entry := &header.CreditSpendEntry{
 		AccountId:       accid,
 		CreditId:        string(creditId),
+		Item:            item,
 		Quantity:        1,
 		FpvUnitPriceVnd: fpvunitpricevnd,
 		Source:          hostname,
-	})
+	}
+	if creditId == MARKETING {
+		// The credit service checks FpvUnitPrice in the wallet's native currency.
+		entry.FpvUnitPrice = fpvunitpricevnd
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err = creditmgr.TrySpendCredit(ctx, entry)
 	return err
 }
 
