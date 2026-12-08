@@ -1,0 +1,2 @@
+CREATE KEYSPACE IF NOT EXISTS audit WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};
+CREATE TABLE IF NOT EXISTS audit.events (hour int, account_id ascii, id timeuuid, category ascii, action ascii, severity ascii, actor_id ascii, ip ascii, data blob, PRIMARY KEY ((hour, account_id), id)) WITH default_time_to_live = 2592000 AND compaction = {'class': 'TimeWindowCompactionStrategy', 'compaction_window_unit': 'DAYS', 'compaction_window_size': 1};
