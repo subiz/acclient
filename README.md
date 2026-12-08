@@ -158,3 +158,11 @@ Helper kiểm tra URL không rỗng, MIME đúng định dạng yêu cầu, kíc
 `UploadFileUrl(accid, url)` gọi `ImportCDNFile(accid, url, &header.UploadRequest{})`, dùng chung xử lý URL, cache và kiểm tra account. Hàm `UploadTypedFileUrl` đã được xóa; caller cần chuyển sang `ImportCDNFile` với `ImportExtension` và `ImportTypeHint` như ví dụ trên.
 
 `SummaryTextFile` gọi API summary qua HTTP. `HTMLContent2PDF` trả byte PDF; `HTML2PDF` nhận kết quả từ dịch vụ chuyển đổi rồi gọi `UploadFile` với category `other`.
+
+## Audit log
+
+`Audit(ev *header.AuditEvent)` ghi một sự kiện audit vào bảng Cassandra `audit.events` (khoá `((hour, account_id), id)`, TTL 30 ngày). Hàm không chặn: sự kiện vào hàng đợi trong bộ nhớ (tối đa 10.000), flush mỗi giây, ghi lỗi thì retry tối đa ~30 giây, hàng đợi đầy thì bỏ và ghi `log.Track("audit-dropped")`. Hàm tự điền `id` (timeuuid), `created`, `host`, `severity=info`, và `account_id=_none` nếu thiếu. `hour` là giờ GMT+0 lúc ghi (`yyyymmddhh`).
+
+`ListAuditEvents(accountID, from, to)` đọc lại sự kiện trong Cassandra (30 ngày gần nhất); log cũ hơn nằm trong `subiz-audit/<account-id>/<YYMMDD>.dat` trên GCS.
+
+Không bao giờ đưa mật khẩu, OTP, access token hay nội dung tin nhắn vào sự kiện.
