@@ -1611,51 +1611,54 @@ func GetAgentPerm(accid, agid string, resourceGroup header.IResourceGroup) (map[
 	}
 
 	var myGroup map[string]bool
-	for _, mem := range resourceGroup.GetPermissions() {
-		if mem.GetMemberId() == agid {
-			// agent is directly set role in this group ->
-			// we dont want to use this setting instead of merging role
-			// so we must reset the perm and break right after
-			permM = map[string]bool{} //
-			for _, scope := range mem.Scopes {
-				joinMap(permM, header.ScopeM[scope])
-			}
-			break
-		}
-
-		if mem.GetMemberId() == "*" {
-			for _, scope := range mem.Scopes {
-				joinMap(permM, header.ScopeM[scope])
-			}
-		}
-
-		if !strings.HasPrefix(mem.GetMemberId(), "gr") {
-			continue
-		}
+	inGroup := func(groupID string) (bool, error) {
 		if myGroup == nil {
-			myGroup = map[string]bool{}
 			groups, err := ListGroups(accid)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
+			myGroup = map[string]bool{}
 			for _, group := range groups {
 				if slices.Contains(group.GetAgentIds(), agid) {
 					myGroup[group.GetId()] = true
 				}
 			}
 		}
+		return myGroup[groupID], nil
+	}
+	permM, err = resourceGroupPerm(agid, resourceGroup.GetPermissions(), agentScopes, inGroup)
+	if err != nil {
+		return nil, err
+	}
+	agentScopeCache.Set(accid+"_"+agid+"_"+resourceGroupId, permM)
+	return permM, nil
+}
 
-		if !myGroup[mem.GetMemberId()] {
+// resourceGroupPerm is the union of the agent's account-wide scopes and the scopes of every member row of a resource
+// group matching it: its own id, a group (gr...) it belongs to, or "*". Rows are not ordered and none lowers another:
+// an agent row "member" next to a group row "manager" gives manager.
+func resourceGroupPerm(agid string, members []*header.ResourceGroupMember, agentScopes []string, inGroup func(groupID string) (bool, error)) (map[string]bool, error) {
+	permM := map[string]bool{}
+	for _, mem := range members {
+		id := mem.GetMemberId()
+		match := id == agid || id == "*"
+		if !match && strings.HasPrefix(id, "gr") {
+			ok, err := inGroup(id)
+			if err != nil {
+				return nil, err
+			}
+			match = ok
+		}
+		if !match {
 			continue
 		}
-		for _, scope := range mem.Scopes {
+		for _, scope := range mem.GetScopes() {
 			joinMap(permM, header.ScopeM[scope])
 		}
 	}
 	for _, scope := range agentScopes {
 		joinMap(permM, header.ScopeM[scope])
 	}
-	agentScopeCache.Set(accid+"_"+agid+"_"+resourceGroupId, permM)
 	return permM, nil
 }
 
