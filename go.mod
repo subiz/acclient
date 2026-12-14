@@ -8,7 +8,7 @@ require (
 	github.com/gocql/gocql v1.7.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/subiz/goutils v0.1.28
-	github.com/subiz/header v1.30.79
+	github.com/subiz/header v1.30.91
 	github.com/subiz/html2block v0.0.4
 	github.com/subiz/idgen v0.1.42
 	github.com/subiz/kafka v0.0.53
@@ -16,7 +16,7 @@ require (
 	github.com/thanhpk/go-cache v1.0.1
 	github.com/thanhpk/randstr v1.0.7
 	golang.org/x/net v0.65.0
-	google.golang.org/grpc v1.85.1
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 
